@@ -869,7 +869,7 @@ function buildMeadow(){
   // Berechne Abdeckungsprozente
   var coverage={};
   Object.keys(totalByFach).forEach(function(fach){
-    coverage[fach]=totalByFach[fach]>0?coveredByFach[fach]/totalByFach[fach]:0;
+    coverage[fach]=totalByFach[fach]>0?(coveredByFach[fach]||0)/totalByFach[fach]:0;
   });
   
   // Erstelle farbige Wiesenabschnitte
@@ -885,10 +885,10 @@ function buildMeadow(){
     
     if(endAngle-startAngle<0.1)return; // Zu klein zum Anzeigen
     
-    var meadowGeo=new THREE.RingGeometry(islandRad-8,islandRad-3,32,startAngle,endAngle);
+    var meadowGeo=new THREE.RingGeometry(islandRad-8,islandRad-3,32,1,startAngle,endAngle-startAngle);
     var meadowMat=new THREE.MeshStandardMaterial({color:fc(fach),roughness:1,transparent:true,opacity:0.7});
     var meadow=new THREE.Mesh(meadowGeo,meadowMat);
-    meadow.rotation.x=-Math.PI/2;meadow.receiveShadow=true;
+    meadow.rotation.x=-Math.PI/2;meadow.position.y=0.03;meadow.receiveShadow=true;
     meadowGroup.add(meadow);
   });
   
@@ -925,35 +925,21 @@ function updateIslandSize(ev){
 function buildStatic(){
   staticGroup=new THREE.Group();scene.add(staticGroup);
   
-  /* Organische Insel mit prozeduraler Form */
-  var islandSize=100;
-  var islandGeo=new THREE.PlaneGeometry(islandSize,islandSize,64,64);
-  var islandMat=new THREE.MeshStandardMaterial({map:TEX.ground,roughness:1,side:THREE.DoubleSide});
+  /* Gemeinsame flache Bodenebene für Bäume, Wege und Bodenpflanzen */
+  var islandRad=80;
+  var islandGeo=new THREE.CircleGeometry(islandRad,64);
+  var islandMat=new THREE.MeshStandardMaterial({map:TEX.ground,roughness:1});
   var island=new THREE.Mesh(islandGeo,islandMat);
-  island.rotation.x=-Math.PI/2;island.position.y=0.1;island.receiveShadow=true;
+  island.rotation.x=-Math.PI/2;island.receiveShadow=true;staticGroup.add(island);
   
-  /* Organische Inselform durch Vertex-Displacement */
-  island.geometry.attributes.position.array.forEach(function(v,i){
-    if(i%3===2){ // Nur Y-Koordinaten
-      var x=island.geometry.attributes.position.array[i-2];
-      var z=island.geometry.attributes.position.array[i-1];
-      var dist=Math.sqrt(x*x+z*z)/islandSize*2;
-      if(dist>1.0){
-        island.geometry.attributes.position.array[i]=-5; // Unter Wasser
-      }else{
-        // Organische Küstenlinie mit Perlin-Rauschen
-        var noise=(Math.sin(x*0.1)+Math.cos(z*0.08)+Math.sin(x*0.05+z*0.07))*0.8;
-        var falloff=Math.pow(1-dist,1.5);
-        island.geometry.attributes.position.array[i]=noise*falloff*8;
-      }
-    }
-  });
-  island.geometry.attributes.position.needsUpdate=true;
-  island.geometry.computeVertexNormals();
-  staticGroup.add(island);
+  /* Strand markiert den Übergang zur Wasserfläche, ohne die Bodenhöhe zu verändern */
+  var shoreGeo=new THREE.RingGeometry(islandRad,islandRad+8,64);
+  var shoreMat=new THREE.MeshStandardMaterial({color:0xe8d59c,roughness:1});
+  var shore=new THREE.Mesh(shoreGeo,shoreMat);
+  shore.rotation.x=-Math.PI/2;shore.position.y=0.01;shore.receiveShadow=true;staticGroup.add(shore);
   
   /* Echtes Wasser mit Spiegelung */
-  var waterSize=islandSize*1.5;
+  var waterSize=300;
   var waterGeo=new THREE.PlaneGeometry(waterSize,waterSize,128,128);
   var waterMat=new THREE.MeshStandardMaterial({
     color:0x4a90e2,
@@ -964,7 +950,7 @@ function buildStatic(){
     side:THREE.DoubleSide
   });
   var water=new THREE.Mesh(waterGeo,waterMat);
-  water.rotation.x=-Math.PI/2;water.position.y=-0.2;
+  water.rotation.x=-Math.PI/2;water.position.y=-1;
   staticGroup.add(water);
   
   /* Sanfte Wellenanimation */
